@@ -44,4 +44,7 @@ RUN cd /root/ && git clone https://github.com/TarsCloud/Tars.git \
     && echo "extension=swoole.so" > /etc/php/7.4/cli/conf.d/20-swoole.ini \
     # Do somethine clean
     && cd /root && rm -rf swoole \
-    && mkdir -p /root/phptars && cp -f /root/Tars/php/tars2php/src/tars2php.php /root/phptars 
+    && mkdir -p /root/phptars \
+    && cp -R /root/Tars/php/tars2php/src /root/Tars/php/tars2php/scripts /root/Tars/php/tars2php/tarsc.lock /root/phptars/ \
+    && sh /root/phptars/scripts/install-tarsc.sh \
+    && ln -s src/tars2php.php /root/phptars/tars2php.php

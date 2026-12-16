@@ -55,7 +55,10 @@ RUN cd /root/ && git clone https://github.com/TarsCloud/Tars.git \
     && echo "extension=swoole.so" > /etc/php/7.4/cli/conf.d/20-swoole.ini \
     # Do somethine clean
     && cd /root && rm -rf swoole \
-    && mkdir -p /root/phptars && cp -f /root/Tars/php/tars2php/src/tars2php.php /root/phptars 
+    && mkdir -p /root/phptars \
+    && cp -R /root/Tars/php/tars2php/src /root/Tars/php/tars2php/scripts /root/Tars/php/tars2php/tarsc.lock /root/phptars/ \
+    && sh /root/phptars/scripts/install-tarsc.sh \
+    && ln -s src/tars2php.php /root/phptars/tars2php.php
 
 # # Install tars go
 # RUN go get github.com/TarsCloud/TarsGo/tars \
@@ -68,6 +71,7 @@ RUN mkdir -p /root/Tars && cd /root/Tars && git clone https://github.com/TarsClo
 RUN cd /root/Tars && git clone https://github.com/TarsCloud/TarsWeb web && cd web && git checkout $WEB_TAG 
 
 RUN cd /root/Tars/framework/build/ \
+    && if [ -f ../tarscpp/scripts/install-tarsc.sh ]; then sh ../tarscpp/scripts/install-tarsc.sh; fi \
     && cmake .. && make -j4 && make install \
     && cp -rf /root/Tars/web /usr/local/tars/cpp/deploy/ \
     && rm -rf /root/Tars
