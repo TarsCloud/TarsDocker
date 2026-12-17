@@ -1,0 +1,22 @@
+name: tarsc compatibility
+on:
+  push:
+    branches: [codex/tarsc-v1]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify compatibility
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/TarsCloud/TarsCpp/d54718e6dd30053522e5f3f5f64027cdc1bfe94e/tarsc.lock -o tarsc.lock
+          curl -fsSL --retry 3 https://github.com/TarsCloud/protoc/releases/download/v1.1.0/tarsc-v1.1.0-linux-amd64.zip -o tarsc-v1.1.0-linux-amd64.zip
+          python3 compiler/build-tarsc.py --lock tarsc.lock --assets . --arch amd64
