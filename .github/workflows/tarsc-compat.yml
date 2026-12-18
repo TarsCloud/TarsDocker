@@ -17,6 +17,8 @@ jobs:
       - name: Verify compatibility
         shell: bash
         run: |
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/TarsCloud/TarsCpp/d54718e6dd30053522e5f3f5f64027cdc1bfe94e/tarsc.lock -o tarsc.lock
-          curl -fsSL --retry 3 https://github.com/TarsCloud/protoc/releases/download/v1.1.0/tarsc-v1.1.0-linux-amd64.zip -o tarsc-v1.1.0-linux-amd64.zip
+          repo=https://maven.cnb.cool/tarsyun/tarsc/-/packages/tars/tarsc/1.1.0
+          curl -fsSL --retry 3 "$repo/tarsc-1.1.0.lock" -o tarsc.lock
+          echo '82daebfa760255946d0e38042217974e973323211504c68a8d5629b41d734f75  tarsc.lock' | sha256sum -c -
+          curl -fsSL --retry 3 "$repo/tarsc-1.1.0-linux-amd64.zip" -o tarsc-v1.1.0-linux-amd64.zip
           python3 compiler/build-tarsc.py --lock tarsc.lock --assets . --arch amd64
