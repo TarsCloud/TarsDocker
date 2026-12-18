@@ -1,24 +1,56 @@
 name: compiler
-
 on:
   push:
-    branches:
-      - master
-    paths:
-      - "compiler/*"
-      - ".github/workflows/compiler.yml"
+    branches: [master]
+    paths: ['compiler/**', '.github/workflows/compiler.yml']
   pull_request:
-    branches:
-      - master
-    paths:
-      - "compiler/*"
-
+    branches: [master]
+    paths: ['compiler/**', '.github/workflows/compiler.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: compiler-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v1
-      - name: login docker hub
-        run: docker login -u ${{ secrets.DOCKER_USER_NAME }} -p ${{ secrets.DOCKER_PASSWORD }}
-      - name: docker build
-        run: cd compiler && ./build-docker.sh latest
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Login to Docker Hub
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        env:
+          USERNAME: ${{ secrets.DOCKER_USER_NAME }}
+          PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+        run: echo "$PASSWORD" | docker login --username "$USERNAME" --password-stdin
+      - name: Build and smoke test the native image
+        env:
+          IMAGE: tarscloud/compiler:${{ github.sha }}-${{ matrix.arch }}
+        run: |
+          docker build --platform=linux/${{ matrix.arch }} -t "$IMAGE" compiler
+          docker run --rm "$IMAGE" tarsc --version
+      - name: Stage verified image
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        run: docker push "tarscloud/compiler:$GITHUB_SHA-${{ matrix.arch }}"
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Publish the multi-architecture manifest
+        env:
+          USERNAME: ${{ secrets.DOCKER_USER_NAME }}
+          PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+        run: |
+          echo "$PASSWORD" | docker login --username "$USERNAME" --password-stdin
+          docker buildx imagetools create -t tarscloud/compiler:latest \
+            "tarscloud/compiler:$GITHUB_SHA-amd64" "tarscloud/compiler:$GITHUB_SHA-arm64"
+          docker buildx imagetools inspect tarscloud/compiler:latest

@@ -1,111 +1,37 @@
-# docker build . -f base-compiler.Dockerfile -t tarscloud/base-compiler:master --build-arg BRANCH=master
+# Keep the historical PHP 7.4, JDK 8, Docker, Helm and kubectl toolchain.
+# Pin the last multi-arch SDK by digest so publishing latest cannot change the base.
+FROM golang:1.25-bookworm AS go
+FROM node:22-bullseye AS node
+FROM tarscloud/compiler@sha256:65607fb4595112daa8c06d49de0e37b1c4fa1210acc941c2b0286cfb442d11b4
 
-FROM golang:1.17-bullseye AS igolang
+ARG BRANCH=v3.0.25
+ARG PHP_EXTENSION_TAG=0.1.3
+ENV PATH=/go/bin:/usr/local/openjdk-8/bin:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RUN rm -rf /usr/local/go /usr/local/tars/cpp /go/bin/tars2go /go/bin/tarsgo
+COPY --from=go /usr/local/go /usr/local/go
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 
-FROM php:7.4.26-apache-bullseye AS iphp
+RUN set -eu; \
+    git clone --depth 1 --branch "$PHP_EXTENSION_TAG" https://github.com/TarsPHP/tars-extension.git /tmp/extension; \
+    cd /tmp/extension; phpize; ./configure --enable-phptars; make -j4; make install; \
+    php -m | grep -ix phptars; cd /; rm -rf /tmp/extension
 
-# image debian:bullseye had "ls bug", we use busybox ls instead
-RUN rm -rf /bin/ls
+RUN go install github.com/TarsCloud/TarsGo/tars/tools/tarsgo@v1.3.6 \
+    && go clean -cache -modcache
 
-RUN apt update                                                                         \
-    && apt install git curl wget libssl-dev zlib1g-dev busybox  libzip-dev  -y                   \
-    && busybox --install
-
-RUN yes ''| pecl install igbinary zstd redis swoole                                    \
-    && echo "extension=igbinary.so" > /usr/local/etc/php/conf.d/igbinary.ini           \
-    && echo "extension=zstd.so" > /usr/local/etc/php/conf.d/zstd.ini                   \
-    && echo "extension=redis.so" > /usr/local/etc/php/conf.d/redis.ini                 \
-    && echo "extension=swoole.so" > /usr/local/etc/php/conf.d/swoole.ini
-
-RUN docker-php-ext-configure zip && docker-php-ext-install zip
-
-RUN cd /root                                                                           \
-    && git clone https://github.com/TarsPHP/tars-extension.git                         \
-    && cd /root/tars-extension                                                         \
-    && phpize                                                                          \
-    && ./configure --enable-phptars                                                    \
-    && make                                                                            \
-    && make install                                                                    \
-    && echo "extension=phptars.so" > /usr/local/etc/php/conf.d/phptars.ini
-
-FROM openjdk:8-bullseye AS ijava
-
-FROM node:lts-bullseye AS inode
-
-FROM docker:19.03 AS idocker
-RUN mv $(command -v  docker) /tmp/docker
-
-FROM devth/helm:v3.7.1 AS ihelm
-RUN mv $(command -v  helm) /tmp/helm
-
-FROM bitnami/kubectl:1.20 AS ikubectl
-RUN cp -rf $(command -v  kubectl) /tmp/kubectl
-
-FROM php:7.4.26-apache-bullseye
-ENV DEBIAN_FRONTEND=noninteractive
-
-COPY --from=igolang /usr/local /usr/local
-COPY --from=igolang /go /go
-COPY --from=iphp /usr/local /usr/local
-COPY --from=ijava /usr/local /usr/local
-COPY --from=inode /usr/local /usr/local
-COPY --from=idocker /tmp/docker /usr/local/bin/docker
-COPY --from=ihelm /tmp/helm /usr/local/bin/helm
-COPY --from=ikubectl /tmp/kubectl /usr/local/bin/kubectl
-
-ENV PATH=/usr/local/openjdk-8/bin:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-ENV GOPATH=/go
-
-ARG BRANCH
-
-# image debian:bullseye had "ls bug", we use busybox ls instead
-
-RUN rm -rf /bin/ls
-
-RUN apt update                                                                         \
-    && apt install -y git cmake make unzip maven gdb                              \
-    ca-certificates openssl telnet curl wget default-mysql-client                      \
-    iputils-ping vim tcpdump net-tools binutils procps tree python python3             \
-    libssl-dev zlib1g-dev libzip-dev  tzdata localepurge                               \
-    busybox && busybox --install
-
-RUN locale-gen en_US.utf8
-ENV LANG en_US.utf8
-
-RUN go get github.com/TarsCloud/TarsGo/tars \
-    && go install github.com/TarsCloud/TarsGo/tars/tools/tarsgo@latest
-
-RUN go env -w GO111MODULE=on
-
-RUN cd /root                                                                           \
-    && git clone https://github.com/TarsCloud/TarsCpp.git --recursive                  \
-    && cd /root/TarsCpp                                                                \
-    && git checkout $BRANCH && git submodule update --remote --recursive               \
+RUN git clone --branch "$BRANCH" --depth 1 --recursive https://github.com/TarsCloud/TarsCpp.git /tmp/TarsCpp \
+    && cd /tmp/TarsCpp \
     && sh scripts/install-tarsc.sh \
-    && mkdir -p build                                                                  \
-    && cd build                                                                        \
-    && cmake ..                                                                        \
-    && make -j4                                                                        \
-    && make install                                                                    \
-    && cd /                                                                            \
+    && cmake -S . -B build \
+    && cmake --build build --parallel 4 \
+    && cmake --install build \
     && cp /usr/local/tars/cpp/tools/tars2cpp /usr/local/bin/tarsc \
-    && ln /usr/local/bin/tarsc /usr/local/bin/tars2go \
-    && mkdir -p /go/bin && ln /usr/local/bin/tarsc /go/bin/tars2go \
-    && /usr/local/bin/tarsc --compat=tars2go --version \
-    && rm -rf /root/TarsCpp
+    && ln -f /usr/local/bin/tarsc /usr/local/bin/tars2go \
+    && ln -f /usr/local/bin/tarsc /go/bin/tars2go \
+    && cd / && rm -rf /tmp/TarsCpp
 
-RUN apt purge -y                                                                       \
-    && apt clean all                                                                   \
-    && rm -rf /var/lib/apt/lists/*                                                     \
-    && rm -rf /var/cache/*.dat-old                                                     \
-    && rm -rf /var/log/*.log /var/log/*/*.log
-
-RUN curl -sS https://getcomposer.org/installer | php \
-    && mv composer.phar /usr/local/bin/composer \
-    && chmod +x /usr/local/bin/composer
-
-RUN npm install -g @tars/deploy
-
-RUN echo "#!/bin/bash" > /bin/start.sh && echo "while true; do sleep 10; done" >> /bin/start.sh && chmod a+x /bin/start.sh
+RUN tarsc --version && tars2go --version && /usr/local/tars/cpp/tools/tars2node --version \
+    && kubectl version --client && helm version && node --version && npm --version && go version
 
 CMD ["/bin/start.sh"]
