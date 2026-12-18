@@ -16,6 +16,12 @@ COPY --from=cmake3 /tools/cmake/data/ /opt/cmake/
 ARG BRANCH=v3.0.25
 ARG PHP_EXTENSION_TAG=0.1.3
 ENV PATH=/opt/cmake/bin:/go/bin:/usr/local/openjdk-8/bin:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# Refresh the archive keyring from the maintained Bullseye stage before apt.
+COPY --from=node /usr/share/keyrings/debian-archive-keyring.gpg /usr/share/keyrings/debian-archive-keyring.gpg
+RUN echo 'deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] https://deb.debian.org/debian bullseye main' > /etc/apt/sources.list \
+    && apt-get -o Acquire::Retries=3 update --error-on=any \
+    && apt-get install -y --no-install-recommends libncurses-dev libtirpc-dev \
+    && rm -rf /var/lib/apt/lists/*
 RUN rm -rf /usr/local/go /usr/local/tars/cpp /go/bin/tars2go /go/bin/tarsgo
 COPY --from=go /usr/local/go /usr/local/go
 COPY --from=node /usr/bin/unzip /usr/local/bin/unzip
@@ -25,11 +31,11 @@ COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN set -eu; \
     git clone --depth 1 --branch "$PHP_EXTENSION_TAG" https://github.com/TarsPHP/tars-extension.git /tmp/extension; \
     cd /tmp/extension; phpize; ./configure --enable-phptars; make -j4; make install; \
-    php -m | grep -ix phptars; cd /; rm -rf /tmp/extension
+    cd /; rm -rf /tmp/extension
 
 RUN git clone --depth 1 --branch v4.8.13 https://github.com/swoole/swoole-src.git /tmp/swoole \
     && cd /tmp/swoole && phpize && ./configure && make -j4 && make install \
-    && php -m | grep -ix swoole && cd / && rm -rf /tmp/swoole
+    && php -m | grep -ix phptars && php -m | grep -ix swoole && cd / && rm -rf /tmp/swoole
 
 RUN go install github.com/TarsCloud/TarsGo/tars/tools/tarsgo@v1.3.6 \
     && go clean -cache -modcache
