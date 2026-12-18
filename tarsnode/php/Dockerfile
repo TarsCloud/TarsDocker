@@ -17,10 +17,11 @@ RUN apt update && apt install -y curl unzip php php-dev php-cli php-gd php-curl 
 
 RUN rm /bin/sh && ln -s /bin/bash /bin/sh
 COPY --from=idocker /tmp/docker /usr/local/bin/docker
-# Clone Tars repo and init php submodule
-RUN cd /root/ && git clone https://github.com/TarsCloud/Tars.git \
-    && cd /root/Tars/ \
-    && git submodule update --init --recursive php \
+# Use the PHP release directly. The umbrella repository can pin older tools.
+ARG PHP_TAG=tarsc-v1.1.2
+RUN mkdir -p /root/Tars \
+    && git clone --depth 1 --branch "$PHP_TAG" https://github.com/TarsPHP/TarsPHP.git /root/Tars/php \
+    && git -C /root/Tars/php submodule update --init --depth 1 tars-extension tars2php \
     #intall PHP Tars module
     && cd /root/Tars/php/tars-extension/ && phpize \
     && ./configure --enable-phptars && make && make install \

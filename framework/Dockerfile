@@ -36,6 +36,7 @@ RUN cd /root/Tars && git clone https://github.com/TarsCloud/TarsWeb web && cd we
 RUN mkdir -p /data \
     && chmod u+x /root/Tars/framework/build/build.sh \
     && cd /root/Tars/framework/build/ \
+    && if [ -f ../tarscpp/scripts/install-tarsc.sh ]; then sh ../tarscpp/scripts/install-tarsc.sh; fi \
     && cmake .. && make -j4 && make install \
     && cp -rf /root/Tars/web /usr/local/tars/cpp/deploy/ \
     && rm -rf /root/Tars 
