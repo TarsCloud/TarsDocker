@@ -6,12 +6,14 @@ on:
       - master
     paths:
       - "tars/**"
+      - "test-image.sh"
       - ".github/workflows/tars.yml"
   pull_request:
     branches:
       - master
     paths:
       - "tars/**"
+      - "test-image.sh"
       
 jobs:
   build:

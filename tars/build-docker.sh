@@ -46,13 +46,6 @@ function LOG_INFO()
 WORKING_DIR=$(cd $(dirname "$0") && pwd)
 LOG_INFO "Building framework docker image for framework:$frameworkTag, web:$webTag dockerTag:$dockerTag"
 
-# test docker image
-rm -rf TarsDemo
-git clone https://github.com/TarsCloud/TarsDemo
-cd TarsDemo
-
-#--------------------------------------------------------------------------------------------
-
 export DOCKER_CLI_EXPERIMENTAL=enabled 
 docker run --rm --privileged tonistiigi/binfmt:latest --install all
 docker buildx create --name tars-framework-builder --use
@@ -69,7 +62,7 @@ fi
 
 LOG_INFO "Starting amd64 framework image test."
 # run TarsDemo to test framework based on local image before docker push
-./autorun.sh $dockerTag latest false false
+bash "$WORKING_DIR/../test-image.sh" "tarscloud/tars:$dockerTag"
 errNo=$(echo $?)
 if [ $errNo != '0' ]; then
     LOG_ERROR "Framework test failed, tag: $frameworkTag"
@@ -81,4 +74,3 @@ fi
 if [ "$push" == "true" ]; then
 	docker buildx build $WORKING_DIR --file "${WORKING_DIR}/Dockerfile" --tag tarscloud/tars:$dockerTag --build-arg FRAMEWORK_TAG=$frameworkTag --build-arg WEB_TAG=$webTag --platform=linux/amd64,linux/arm64 --push
 fi
-
