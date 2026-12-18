@@ -1,3 +1,7 @@
+# MySQL needs CMake >= 3.17.5 and still uses policies removed in CMake 4.
+FROM python:3.11-slim-bookworm AS cmake3
+RUN pip install --no-cache-dir --only-binary=:all: --target /tools cmake==3.31.6
+
 FROM docker:19.03 AS idocker
 RUN mv $(command -v  docker) /tmp/docker
 
@@ -6,6 +10,8 @@ FROM ubuntu:20.04
 ARG FRAMEWORK_TAG=master
 ARG WEB_TAG=master
 
+COPY --from=cmake3 /tools/cmake/data/ /opt/cmake/
+ENV PATH=/opt/cmake/bin:$PATH
 WORKDIR /root/
 
 ENV TARS_INSTALL  /usr/local/tars/cpp/deploy
@@ -18,7 +24,7 @@ RUN apt update
 
 COPY --from=idocker /tmp/docker /usr/local/bin/docker
 
-RUN apt install -y mysql-client git build-essential unzip make golang cmake python3 \
+RUN apt install -y mysql-client git build-essential unzip make golang libtirpc-dev libncurses-dev cmake python3 \
     && apt install -y libprotobuf-dev libprotobuf-c-dev zlib1g-dev libssl-dev \
     && apt install -y curl wget net-tools iproute2 \
     #intall php tars

@@ -1,14 +1,20 @@
+# MySQL needs CMake >= 3.17.5 and still uses policies removed in CMake 4.
+FROM python:3.11-slim-bookworm AS cmake3
+RUN pip install --no-cache-dir --only-binary=:all: --target /tools cmake==3.31.6
+
 # Keep the historical PHP 7.4, JDK 8, Docker, Helm and kubectl toolchain.
 # Pin the last multi-arch SDK by digest so publishing latest cannot change the base.
 FROM golang:1.25-bookworm AS go
 FROM node:22-bullseye AS node
 FROM tarscloud/compiler@sha256:65607fb4595112daa8c06d49de0e37b1c4fa1210acc941c2b0286cfb442d11b4
 
+COPY --from=cmake3 /tools/cmake/data/ /opt/cmake/
 ARG BRANCH=v3.0.25
 ARG PHP_EXTENSION_TAG=0.1.3
-ENV PATH=/go/bin:/usr/local/openjdk-8/bin:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ENV PATH=/opt/cmake/bin:/go/bin:/usr/local/openjdk-8/bin:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 RUN rm -rf /usr/local/go /usr/local/tars/cpp /go/bin/tars2go /go/bin/tarsgo
 COPY --from=go /usr/local/go /usr/local/go
+COPY --from=node /usr/bin/unzip /usr/local/bin/unzip
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 
