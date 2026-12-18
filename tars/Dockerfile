@@ -1,3 +1,7 @@
+# GCC 11 is required by the bundled MySQL client. Keep the PHP 7.4 runtime.
+FROM gcc:11-bullseye@sha256:63aaebc5db8930a70241051619cba77781a5466fb3e4dc99d2ff3b752cb715f2 AS gcc11
+RUN rm -rf /usr/local/go /usr/local/lib/go /usr/local/lib64/go /usr/local/bin/gccgo
+
 # MySQL needs CMake >= 3.17.5 and still uses policies removed in CMake 4.
 FROM python:3.11-slim-bookworm AS cmake3
 RUN pip install --no-cache-dir --only-binary=:all: --target /tools cmake==3.31.6
@@ -73,6 +77,11 @@ RUN mkdir -p /root/Tars \
 #     && go install github.com/TarsCloud/TarsGo/tars/tools/tarsgo@latest
 
 # RUN go env -w GO111MODULE=on
+
+COPY --from=gcc11 /usr/local/ /usr/local/
+ENV CC=/usr/local/bin/gcc CXX=/usr/local/bin/g++
+RUN printf '%s\n' /usr/local/lib64 /usr/local/lib > /etc/ld.so.conf.d/000-gcc.conf \
+    && ldconfig && "$CXX" --version && cmake --version
 
 RUN mkdir -p /root/Tars && cd /root/Tars && git clone https://github.com/TarsCloud/TarsFramework framework --recursive && cd framework && git checkout $FRAMEWORK_TAG && git submodule update --init --recursive
 RUN cd /root/Tars && git clone https://github.com/TarsCloud/TarsWeb web && cd web && git checkout $WEB_TAG 

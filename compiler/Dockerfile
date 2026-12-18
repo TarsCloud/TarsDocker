@@ -1,3 +1,7 @@
+# GCC 11 is required by the bundled MySQL client. Keep the PHP 7.4 runtime.
+FROM gcc:11-bullseye@sha256:63aaebc5db8930a70241051619cba77781a5466fb3e4dc99d2ff3b752cb715f2 AS gcc11
+RUN rm -rf /usr/local/go /usr/local/lib/go /usr/local/lib64/go /usr/local/bin/gccgo
+
 # MySQL needs CMake >= 3.17.5 and still uses policies removed in CMake 4.
 FROM python:3.11-slim-bookworm AS cmake3
 RUN pip install --no-cache-dir --only-binary=:all: --target /tools cmake==3.31.6
@@ -23,8 +27,17 @@ RUN set -eu; \
     cd /tmp/extension; phpize; ./configure --enable-phptars; make -j4; make install; \
     php -m | grep -ix phptars; cd /; rm -rf /tmp/extension
 
+RUN git clone --depth 1 --branch v4.8.13 https://github.com/swoole/swoole-src.git /tmp/swoole \
+    && cd /tmp/swoole && phpize && ./configure && make -j4 && make install \
+    && php -m | grep -ix swoole && cd / && rm -rf /tmp/swoole
+
 RUN go install github.com/TarsCloud/TarsGo/tars/tools/tarsgo@v1.3.6 \
     && go clean -cache -modcache
+
+COPY --from=gcc11 /usr/local/ /usr/local/
+ENV CC=/usr/local/bin/gcc CXX=/usr/local/bin/g++
+RUN printf '%s\n' /usr/local/lib64 /usr/local/lib > /etc/ld.so.conf.d/000-gcc.conf \
+    && ldconfig && "$CXX" --version && cmake --version
 
 RUN git clone --branch "$BRANCH" --depth 1 --recursive https://github.com/TarsCloud/TarsCpp.git /tmp/TarsCpp \
     && cd /tmp/TarsCpp \
