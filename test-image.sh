@@ -31,6 +31,6 @@ docker run -d --pull=never --network "$network" --name "$network-framework" \
     -e TARS_WEB_UPLOAD=true -e TARS_ENABLE_LOGIN=false -e SLAVE=false "$image"
 host=$(address "$network-framework")
 test -n "$host"
-timeout 20m docker run --network "$network" --name "$network-node" \
-    -e WEB_HOST="http://$host:3000" -e MYSQL_HOST="$db" -e REBUILD_PROJECTS=false \
+timeout --kill-after=15s 10m docker run --network "$network" --name "$network-node" \
+    -e PYTHONUNBUFFERED=1 -e WEB_HOST="http://$host:3000" -e MYSQL_HOST="$db" -e REBUILD_PROJECTS=false \
     tarscloud/tarsdemo:latest
