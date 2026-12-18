@@ -86,9 +86,15 @@ RUN printf '%s\n' /usr/local/lib64 /usr/local/lib > /etc/ld.so.conf.d/000-gcc.co
 RUN mkdir -p /root/Tars && cd /root/Tars && git clone https://github.com/TarsCloud/TarsFramework framework --recursive && cd framework && git checkout $FRAMEWORK_TAG && git submodule update --init --recursive
 RUN cd /root/Tars && git clone https://github.com/TarsCloud/TarsWeb web && cd web && git checkout $WEB_TAG 
 
+# The bundled MySQL client loads legacy server authentication at runtime.
+ENV LIBMYSQL_PLUGIN_DIR=/usr/local/tars/cpp/thirdparty/lib/plugin
 RUN cd /root/Tars/framework/build/ \
     && if [ -f ../tarscpp/scripts/install-tarsc.sh ]; then sh ../tarscpp/scripts/install-tarsc.sh; fi \
     && cmake .. && make -j4 && make install \
+    && mysql_build=$(echo mysql-client-*/src/ADD_mysqlclient-build) \
+    && cmake -DWITH_AUTHENTICATION_CLIENT_PLUGINS=ON "$mysql_build" \
+    && cmake --build "$mysql_build" --target mysql_native_password --parallel 4 \
+    && install -D -m 755 "$(find "$mysql_build" -name mysql_native_password.so -type f -print -quit)" "$LIBMYSQL_PLUGIN_DIR/mysql_native_password.so" \
     && cp -rf /root/Tars/web /usr/local/tars/cpp/deploy/ \
     && rm -rf /root/Tars
 
