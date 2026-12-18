@@ -8,7 +8,7 @@ ENV SWOOLE_VERSION=v4.4.16
 # Install
 RUN apt update 
 
-RUN apt install -y mysql-client git build-essential unzip make golang cmake flex bison python3 \
+RUN apt install -y mysql-client git build-essential unzip make golang cmake python3 \
     && apt install -y libprotobuf-dev libprotobuf-c-dev zlib1g-dev libssl-dev \
     && apt install -y curl wget net-tools iproute2 \
     #intall php tars
@@ -44,4 +44,7 @@ RUN cd /root/ && git clone https://github.com/TarsCloud/Tars.git \
     && echo "extension=swoole.so" > /etc/php/7.4/cli/conf.d/20-swoole.ini \
     # Do somethine clean
     && cd /root && rm -rf swoole \
-    && mkdir -p /root/phptars && cp -f /root/Tars/php/tars2php/src/tars2php.php /root/phptars 
+    && mkdir -p /root/phptars \
+    && cp -R /root/Tars/php/tars2php/src /root/Tars/php/tars2php/scripts /root/Tars/php/tars2php/tarsc.lock /root/phptars/ \
+    && sh /root/phptars/scripts/install-tarsc.sh \
+    && ln -s src/tars2php.php /root/phptars/tars2php.php

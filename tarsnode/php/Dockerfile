@@ -11,7 +11,7 @@ ENV SWOOLE_VERSION=v4.4.16
 ENV DEBIAN_FRONTEND=noninteractive
 
 #intall php tars
-RUN apt update && apt install -y curl php php-dev php-cli php-gd php-curl php-mysql \
+RUN apt update && apt install -y curl unzip php php-dev php-cli php-gd php-curl php-mysql \
     php-zip php-fileinfo php-redis php-mbstring tzdata git make wget \
     build-essential libmcrypt-dev php-pear
 
@@ -35,7 +35,10 @@ RUN cd /root/ && git clone https://github.com/TarsCloud/Tars.git \
     && echo "extension=swoole.so" > /etc/php/7.4/cli/conf.d/20-swoole.ini \
     # Do somethine clean
     && cd /root && rm -rf swoole \
-    && mkdir -p /root/phptars && cp -f /root/Tars/php/tars2php/src/tars2php.php /root/phptars 
+    && mkdir -p /root/phptars \
+    && cp -R /root/Tars/php/tars2php/src /root/Tars/php/tars2php/scripts /root/Tars/php/tars2php/tarsc.lock /root/phptars/ \
+    && sh /root/phptars/scripts/install-tarsc.sh \
+    && ln -s src/tars2php.php /root/phptars/tars2php.php
 
 # copy source
 COPY entrypoint.sh /sbin/

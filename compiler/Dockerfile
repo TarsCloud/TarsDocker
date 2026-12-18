@@ -63,7 +63,7 @@ ARG BRANCH
 RUN rm -rf /bin/ls
 
 RUN apt update                                                                         \
-    && apt install -y git cmake make maven gdb bison flex                              \
+    && apt install -y git cmake make unzip maven gdb                              \
     ca-certificates openssl telnet curl wget default-mysql-client                      \
     iputils-ping vim tcpdump net-tools binutils procps tree python python3             \
     libssl-dev zlib1g-dev libzip-dev  tzdata localepurge                               \
@@ -73,7 +73,6 @@ RUN locale-gen en_US.utf8
 ENV LANG en_US.utf8
 
 RUN go get github.com/TarsCloud/TarsGo/tars \
-    && go install github.com/TarsCloud/TarsGo/tars/tools/tars2go@latest               \
     && go install github.com/TarsCloud/TarsGo/tars/tools/tarsgo@latest
 
 RUN go env -w GO111MODULE=on
@@ -82,12 +81,17 @@ RUN cd /root                                                                    
     && git clone https://github.com/TarsCloud/TarsCpp.git --recursive                  \
     && cd /root/TarsCpp                                                                \
     && git checkout $BRANCH && git submodule update --remote --recursive               \
+    && sh scripts/install-tarsc.sh \
     && mkdir -p build                                                                  \
     && cd build                                                                        \
     && cmake ..                                                                        \
     && make -j4                                                                        \
     && make install                                                                    \
     && cd /                                                                            \
+    && cp /usr/local/tars/cpp/tools/tars2cpp /usr/local/bin/tarsc \
+    && ln /usr/local/bin/tarsc /usr/local/bin/tars2go \
+    && mkdir -p /go/bin && ln /usr/local/bin/tarsc /go/bin/tars2go \
+    && /usr/local/bin/tarsc --compat=tars2go --version \
     && rm -rf /root/TarsCpp
 
 RUN apt purge -y                                                                       \

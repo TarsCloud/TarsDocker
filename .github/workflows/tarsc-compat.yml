@@ -1,0 +1,24 @@
+name: tarsc compatibility
+on:
+  push:
+    branches: [codex/tarsc-v1]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify compatibility
+        shell: bash
+        run: |
+          repo=https://maven.cnb.cool/tarsyun/tarsc/-/packages/tars/tarsc/1.1.2
+          curl -fsSL --retry 3 "$repo/tarsc-1.1.2.lock" -o tarsc.lock
+          echo '7dc54c6163f1a748c2702e22deb02a66571ad059ce99ba68051f62edaa156027  tarsc.lock' | sha256sum -c -
+          curl -fsSL --retry 3 "$repo/tarsc-1.1.2-linux-amd64.zip" -o tarsc-v1.1.2-linux-amd64.zip
+          python3 compiler/build-tarsc.py --lock tarsc.lock --assets . --arch amd64
