@@ -1,7 +1,7 @@
 name: tarsc compatibility
 on:
   push:
-    branches: [codex/tarsc-v1]
+    branches: [master, main, codex/tarsc-v1]
 
 permissions:
   contents: read
@@ -21,4 +21,5 @@ jobs:
           curl -fsSL --retry 3 "$repo/tarsc-1.1.5.lock" -o tarsc.lock
           echo 'b449afe0e771a8f2cf456f24364934861d47d373a0c9a2bf8508dbe4ddfb5512  tarsc.lock' | sha256sum -c -
           curl -fsSL --retry 3 "$repo/tarsc-1.1.5-linux-amd64.zip" -o tarsc-v1.1.5-linux-amd64.zip
-          python3 compiler/build-tarsc.py --lock tarsc.lock --assets . --arch amd64
+          image=$(python3 compiler/build-tarsc.py --lock tarsc.lock --assets . --arch amd64)
+          docker run --rm --network=none "$image" --version
