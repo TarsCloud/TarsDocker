@@ -53,8 +53,13 @@ source = source.replace(call, "_ping_get(test_case.format(self._node_http_url))"
 source += """
 
 def _ping_get(url):
+    import time
     from requests.adapters import HTTPAdapter
     from urllib3.util.retry import Retry
+    # Activation can precede discovery. Allow an empty endpoint cache to
+    # refresh (10s) before the Node.js proxy starts its 5s RPC deadline.
+    if url.endswith("/test/pingJs"):
+        time.sleep(15)
     # Eight connect retries with exponential backoff (up to 50.8s total sleep).
     retry = Retry(total=8, connect=8, read=0, status=0, backoff_factor=0.2,
                   respect_retry_after_header=False)
