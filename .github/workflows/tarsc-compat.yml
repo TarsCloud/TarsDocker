@@ -17,9 +17,9 @@ jobs:
       - name: Verify compatibility
         shell: bash
         run: |
-          repo=https://maven.cnb.cool/tarsyun/tarsc/-/packages/tars/tarsc/1.1.5
-          curl -fsSL --retry 3 "$repo/tarsc-1.1.5.lock" -o tarsc.lock
-          echo 'b449afe0e771a8f2cf456f24364934861d47d373a0c9a2bf8508dbe4ddfb5512  tarsc.lock' | sha256sum -c -
-          curl -fsSL --retry 3 "$repo/tarsc-1.1.5-linux-amd64.zip" -o tarsc-v1.1.5-linux-amd64.zip
+          repo=https://maven.cnb.cool/tarsyun/tarsc/-/packages/tars/tarsc/1.1.6
+          curl -fsSL --retry 3 "$repo/tarsc-1.1.6.lock" -o tarsc.lock
+          echo '8e6e16234bf003d5dac34aee50b7bf47e0f5e161af65d1546fa4d6c06e12e5bf  tarsc.lock' | sha256sum -c -
+          curl -fsSL --retry 3 "$repo/tarsc-1.1.6-linux-amd64.zip" -o tarsc-v1.1.6-linux-amd64.zip
           image=$(python3 compiler/build-tarsc.py --lock tarsc.lock --assets . --arch amd64)
           docker run --rm --network=none "$image" --version
